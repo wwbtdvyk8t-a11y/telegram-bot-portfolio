@@ -1,0 +1,16 @@
+services:
+  api:
+    build: .
+    env_file: .env
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - lead-data:/app/data
+  worker:
+    build: .
+    command: ["python", "worker.py"]
+    env_file: .env
+    volumes:
+      - lead-data:/app/data
+volumes:
+  lead-data:

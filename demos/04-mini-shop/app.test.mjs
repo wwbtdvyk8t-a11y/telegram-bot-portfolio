@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+
+test('storefront UI: catalog, basket, checkout and status update without Telegram', async()=>{
+  const node=()=>({dataset:{},listeners:{},attributes:{},innerHTML:'',textContent:'',addEventListener(n,f){this.listeners[n]=f},setAttribute(n,v){this.attributes[n]=v},closest(){return this},querySelector(){return null},focus(){}});
+  const entries=Object.fromEntries(['#panel','#announce','#badge','.tabs'].map(k=>[k,node()]));
+  const tabs=['catalog','cart','order'].map(t=>Object.assign(node(),{dataset:{tab:t}}));
+  const memory=new Map();
+  globalThis.document={querySelector:s=>entries[s],querySelectorAll:()=>tabs};
+  globalThis.window={};
+  if(!globalThis.crypto)globalThis.crypto=crypto.webcrypto;
+  globalThis.localStorage={getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v)};
+  const panel=entries['#panel'], badge=entries['#badge'];
+  await import('./app.mjs');
+  assert.match(panel.innerHTML,/Шопер/);
+  const click=(action,id)=>panel.listeners.click({target:Object.assign(node(),{dataset:{action,id}})});
+  click('add','bag');
+  assert.equal(badge.textContent,1);
+  entries['.tabs'].listeners.click({target:tabs[1]});
+  assert.match(panel.innerHTML,/Оформить тестовый заказ/);
+  click('checkout');
+  assert.equal(badge.textContent,0);
+  assert.match(panel.innerHTML,/Принят/);
+  assert.match(panel.innerHTML,/платежа не было/);
+  click('advance');
+  assert.equal(JSON.parse(memory.get('quiet-shop-v1')).order.status,'packing');
+  click('advance');
+  assert.equal(JSON.parse(memory.get('quiet-shop-v1')).order.status,'ready');
+  assert.doesNotMatch(panel.innerHTML,/Симулировать следующий этап/);
+});
